@@ -1,0 +1,17 @@
+services:
+  supabase:
+    restart: unless-stopped
+
+  web:
+    depends_on:
+      supabase:
+        condition: service_healthy
+
+  gateway:
+    image: caddy:2-alpine
+    network_mode: host
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - web
+    restart: unless-stopped

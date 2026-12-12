@@ -1,0 +1,12 @@
+.git
+.agents
+.aws
+.codex
+.env
+.env.*
+**/.env
+**/.env.*
+node_modules/
+dist/
+supabase/.temp/
+supabase/.branches/

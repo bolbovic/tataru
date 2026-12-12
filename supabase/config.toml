@@ -1,0 +1,16 @@
+project_id = "tataru"
+
+[db]
+major_version = 17
+
+[auth]
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[functions.lodestone]
+# The function checks the bearer token against Supabase Auth directly.
+verify_jwt = false

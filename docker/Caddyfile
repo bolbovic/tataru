@@ -1,0 +1,17 @@
+http://:4180 {
+	bind 127.0.0.1
+
+	@tataruApi path /supabase/auth/v1/token /supabase/auth/v1/signup /supabase/auth/v1/logout /supabase/rest/v1/characters /supabase/functions/v1/lodestone
+	handle @tataruApi {
+		uri strip_prefix /supabase
+		reverse_proxy 127.0.0.1:54321
+	}
+
+	handle /supabase/* {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:4173
+	}
+}

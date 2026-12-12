@@ -1,0 +1,54 @@
+services:
+  supabase:
+    build:
+      context: .
+      dockerfile: docker/supabase.Dockerfile
+    container_name: tataru-supabase
+    network_mode: host
+    working_dir: ${PWD}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        rm -f /tmp/tataru-supabase-ready
+        postgrest_version=v14.18
+        image="public.ecr.aws/supabase/postgrest:$$postgrest_version"
+        docker image inspect "$$image" >/dev/null 2>&1 || docker pull "$$image" >&2
+        supabase stop || true
+        # The pinned CLI reads this override before choosing the REST image.
+        mkdir -p supabase/.temp
+        printf '%s\n' "$$postgrest_version" > supabase/.temp/rest-version
+        supabase start --ignore-health-check
+        actual="$$(docker inspect --format '{{.Config.Image}} {{.State.Running}}' supabase_rest_tataru)"
+        if [ "$$actual" != "$$image true" ]; then
+          printf 'Expected running PostgREST %s, found %s\n' "$$image" "$$actual" >&2
+          exit 1
+        fi
+        supabase migration up
+        touch /tmp/tataru-supabase-ready
+        exec tail -f /dev/null
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/tataru-supabase-ready"]
+      interval: 3s
+      timeout: 2s
+      retries: 5
+      start_period: 3m
+    volumes:
+      - ./:${PWD}
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SUPABASE_URL: ${SUPABASE_URL:-http://127.0.0.1:54321}
+        SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+    container_name: tataru-web
+    depends_on:
+      supabase:
+        condition: service_started
+    ports:
+      - "${TATARU_WEB_BIND:-0.0.0.0}:4173:4173"
+    restart: unless-stopped
