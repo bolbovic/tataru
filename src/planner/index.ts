@@ -424,10 +424,15 @@ function societyRankUpTask(
 function societyTasks(state: PlannerState, now: number) {
   const deadline = dailyReset(now);
   const settings = state.modules.societies;
+  const priority = state.societyPriority ?? "fewer-stops";
+  const order = state.societyOrder ?? "oldest";
   const prefix = `societies/${deadline}/`;
   const saved = state.societyPlan;
   const reserved = new Set(
-    saved?.reset === deadline && saved.preset === settings.preset
+    saved?.reset === deadline &&
+      saved.preset === settings.preset &&
+      (saved.priority ?? "fewer-stops") === priority &&
+      (priority !== "one-by-one" || (saved.order ?? "oldest") === order)
       ? saved.ids
       : [],
   );
@@ -614,7 +619,7 @@ function societyTasks(state: PlannerState, now: number) {
   for (const task of results) {
     if (reserved.has(task.id)) visited.add(task.goal);
   }
-  if (full) {
+  if (full && priority === "fewer-stops") {
     const capacity = new Map<string, number>();
     for (const { task, available } of offers) {
       capacity.set(task.goal, (capacity.get(task.goal) ?? 0) + available);
@@ -633,18 +638,74 @@ function societyTasks(state: PlannerState, now: number) {
       (a, b) => order.indexOf(a.task.goal) - order.indexOf(b.task.goal),
     );
   }
-  const selected = full
-    ? null
-    : chooseSocieties(offers, results, visited, spent, latest, maxSocieties);
+  const prioritized = eligibleSocieties.filter(
+    ({ id }) =>
+      results.some(({ goal }) => goal === id) ||
+      offers.some(({ task, available }) => task.goal === id && available > 0),
+  );
+  if (priority !== "fewer-stops") {
+    const distance = new Map(
+      prioritized.map((society) => {
+        const { rank, points } = state.societies[society.id];
+        return [society.id, remainingQuests(society, rank, points)];
+      }),
+    );
+    prioritized.sort((a, b) => {
+      if (priority === "simultaneously")
+        return (
+          distance.get(b.id)! - distance.get(a.id)! ||
+          (latest.get(a.id) ?? 0) - (latest.get(b.id) ?? 0)
+        );
+      return order === "closest"
+        ? distance.get(a.id)! - distance.get(b.id)!
+        : a.expansion - b.expansion;
+    });
+    const positions = new Map(prioritized.map(({ id }, index) => [id, index]));
+    offers.sort(
+      (a, b) =>
+        Number(undoStops.includes(b.task.goal)) -
+          Number(undoStops.includes(a.task.goal)) ||
+        (positions.get(a.task.goal) ?? Infinity) -
+          (positions.get(b.task.goal) ?? Infinity),
+    );
+  }
+  let selected: Set<string> | null = null;
+  if (!full) {
+    if (priority === "fewer-stops") {
+      selected = chooseSocieties(
+        offers,
+        results,
+        visited,
+        spent,
+        latest,
+        maxSocieties,
+      );
+    } else if (visited.size > maxSocieties) {
+      selected = new Set();
+    } else {
+      const remaining = maxSocieties - visited.size;
+      const newStops = prioritized
+        .filter(({ id }) => !visited.has(id))
+        .slice(0, remaining);
+      selected = new Set([...visited, ...newStops.map(({ id }) => id)]);
+    }
+  }
   const tasks = results.filter(({ goal }) => !selected || selected.has(goal));
   const allocated = new Map<Offer, string[]>();
   // Honor existing commitments before assigning any newly unlocked slots.
-  for (const existing of [true, false]) {
+  const passes =
+    full && priority === "simultaneously"
+      ? ["reserved", "spread", "fill"]
+      : ["reserved", "fill"];
+  for (const pass of passes) {
     for (const offer of offers) {
       const society = offer.task.goal;
       if (selected && !selected.has(society)) continue;
       const used = spent.get(society) ?? 0;
-      const allowance = full ? left : Math.min(left, Math.max(0, 3 - used));
+      const allowance =
+        full && pass !== "spread"
+          ? left
+          : Math.min(left, Math.max(0, 3 - used));
       if (allowance === 0) continue;
       if (offer.task.blocked) {
         const rep = state.societies[society];
@@ -661,7 +722,9 @@ function societyTasks(state: PlannerState, now: number) {
       const ids = slotsByOffer
         .get(offer)!
         .filter((id) =>
-          existing ? reserved.has(id) : !allocated.get(offer)?.includes(id),
+          pass === "reserved"
+            ? reserved.has(id)
+            : !allocated.get(offer)?.includes(id),
         )
         .slice(0, allowance);
       if (!ids.length) continue;
@@ -678,6 +741,19 @@ function societyTasks(state: PlannerState, now: number) {
         id,
         detail: `${offer.task.detail} · Quest ${slot} of ${offer.completed + (offer.skipSlots ?? 0) + ids.length}`,
       });
+    }
+  }
+  if (full && priority !== "fewer-stops") {
+    const lastPlanned = prioritized.findLastIndex(({ id }) =>
+      tasks.some(({ goal, rankUp }) => goal === id && !rankUp),
+    );
+    const focus = new Set(
+      prioritized.slice(0, Math.max(1, lastPlanned + 1)).map(({ id }) => id),
+    );
+    for (let index = tasks.length - 1; index >= 0; index--) {
+      const task = tasks[index];
+      if (task.rankUp && !visited.has(task.goal) && !focus.has(task.goal))
+        tasks.splice(index, 1);
     }
   }
   for (const society of eligibleSocieties) {
@@ -754,6 +830,8 @@ export function complete(
     next.societyPlan = {
       reset: current.deadline,
       preset: state.modules.societies.preset,
+      priority: state.societyPriority,
+      order: state.societyOrder,
       ids: currentPlan
         .filter((item) => item.module === "societies")
         .map((item) => item.id),

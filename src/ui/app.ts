@@ -293,7 +293,18 @@ root.addEventListener("change", async (e) => {
     next.expansion = Number(value);
   else if (d.module) next.modules[d.module as ModuleId].enabled = enabled;
   else if (!id) return;
-  else if (d.override) {
+  else if ("societyPriority" in d) {
+    if (
+      value !== "fewer-stops" &&
+      value !== "one-by-one" &&
+      value !== "simultaneously"
+    )
+      return;
+    next.societyPriority = value;
+  } else if ("societyOrder" in d) {
+    if (value !== "oldest" && value !== "closest") return;
+    next.societyOrder = value;
+  } else if (d.override) {
     if (value) next.modules[id].overrides[d.override] = value === "on";
     else delete next.modules[id].overrides[d.override];
   } else if (d.duration) {

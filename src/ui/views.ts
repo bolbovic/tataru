@@ -7,7 +7,13 @@ import {
   dailyReset,
   rankThreshold,
 } from "../planner/index.ts";
-import type { ModuleId, PlannerState, Preset, Task } from "../planner/types.ts";
+import type {
+  ModuleId,
+  PlannerState,
+  Preset,
+  SocietyPriority,
+  Task,
+} from "../planner/types.ts";
 import type { Profile } from "../backend/client.ts";
 
 export function esc(value: unknown): string {
@@ -183,8 +189,42 @@ export function moduleSettings(state: PlannerState, id: ModuleId): string {
     (g) => g.module === id && g.expansion <= state.expansion,
   );
   const societies = SOCIETIES.filter((s) => s.expansion <= state.expansion);
+  const priority = state.societyPriority ?? "fewer-stops";
+  const order = state.societyOrder ?? "oldest";
+  const priorities: Record<SocietyPriority, { label: string; detail: string }> =
+    {
+      "fewer-stops": {
+        label: "Fewer stops",
+        detail: "Group quests to cut down on travel.",
+      },
+      "one-by-one": {
+        label: "One by one",
+        detail:
+          "Use as many quests as the workload allows at the first society before moving on.",
+      },
+      simultaneously: {
+        label: "Simultaneously",
+        detail:
+          "Start with the societies that have the most estimated quests left to max rank. Full spreads the first three quests per society before adding extras.",
+      },
+    };
   return `<div class="heading"><a href="#modules">Modules</a><h1>${esc(moduleName(id))}</h1></div>
     <section class="panel"><h2>Focus</h2><div class="preset">${presetOrder.map((p) => `<button data-preset="${p}" aria-pressed="${settings.preset === p}">${labels[p]}</button>`).join("")}</div><p class="meta focusnote">${focusNotes[id][settings.preset]}</p></section>
+    ${
+      id === "societies"
+        ? `<section class="panel"><label class="field">Society priority<select data-society-priority>${Object.entries(
+            priorities,
+          )
+            .map(
+              ([value, { label }]) =>
+                `<option value="${value}"${selected(priority === value)}>${label}</option>`,
+            )
+            .join("")}</select></label>
+    <p class="meta focusnote">${priorities[priority].detail}</p>
+    ${priority === "one-by-one" ? `<label class="field">Society order<select data-society-order><option value="oldest"${selected(order === "oldest")}>Oldest expansion first</option><option value="closest"${selected(order === "closest")}>Closest to max rank first</option></select></label>` : ""}
+    </section>`
+        : ""
+    }
     ${
       id === "societies"
         ? `<section class="panel"><h2>Society reputation</h2><p class="meta">Enable the societies you have unlocked. Enter your current rank and points within that rank.</p>${societies

@@ -1,5 +1,7 @@
 export type ModuleId = "societies" | "saucer" | "duties" | "deliveries";
 export type Preset = "minimum" | "optimized" | "full";
+export type SocietyPriority = "fewer-stops" | "one-by-one" | "simultaneously";
+export type SocietyOrder = "oldest" | "closest";
 export interface ModuleSettings {
   enabled: boolean;
   preset: Preset;
@@ -39,7 +41,15 @@ export interface PlannerState {
   journalDeadline: number;
   completions: Record<string, number>;
   recentCompletions?: CompletionEntry[];
-  societyPlan?: { reset: number; preset: Preset; ids: string[] };
+  societyPriority?: SocietyPriority;
+  societyOrder?: SocietyOrder;
+  societyPlan?: {
+    reset: number;
+    preset: Preset;
+    priority?: SocietyPriority;
+    order?: SocietyOrder;
+    ids: string[];
+  };
   societyUndoStops?: { reset: number; societies: string[] };
 }
 export interface Task {

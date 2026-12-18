@@ -341,6 +341,75 @@ test("full schedules twelve eligible society quests without a two-society limit"
   assert.equal(new Set(tasks.map((task) => task.goal)).size, 4);
 });
 
+test("one by one fills the oldest society before spending Full's remaining allowances", () => {
+  const state = enabled("societies");
+  state.societyPriority = "one-by-one";
+  state.societies.sylph = { unlocked: true, rank: 3, points: 0 };
+  state.societies.pixie = { unlocked: true, rank: 3, points: 0 };
+  state.modules.societies.preset = "full";
+  const tasks = plan(state, now);
+  assert.deepEqual(
+    tasks.map(({ goal }) => goal),
+    [...Array(9).fill("sylph"), ...Array(3).fill("pixie")],
+  );
+  const afterOne = complete(state, tasks[0], now);
+  assert.deepEqual(
+    plan(afterOne, now).map(({ id }) => id),
+    tasks.slice(1).map(({ id }) => id),
+  );
+
+  state.modules.societies.preset = "minimum";
+  assert.deepEqual(
+    plan(state, now).map(({ goal }) => goal),
+    Array(3).fill("sylph"),
+  );
+  state.modules.societies.preset = "optimized";
+  assert.deepEqual(
+    plan(state, now).map(({ goal }) => goal),
+    [...Array(3).fill("sylph"), ...Array(3).fill("pixie")],
+  );
+});
+
+test("closest first can focus a later expansion society near max rank", () => {
+  const state = enabled("societies");
+  state.societyPriority = "one-by-one";
+  state.societyOrder = "closest";
+  state.modules.societies.preset = "minimum";
+  state.societies.sylph = { unlocked: true, rank: 1, points: 0 };
+  state.societies.kojin = { unlocked: true, rank: 7, points: 1650 };
+  const tasks = plan(state, now);
+  assert.equal(tasks.filter(({ blocked }) => !blocked).length, 2);
+  assert.ok(tasks.every(({ goal }) => goal === "kojin"));
+  assert.match(tasks.at(-1)!.title, /Rank up/);
+});
+
+test("simultaneously favors distant societies and fills Full even with only one eligible society", () => {
+  const state = enabled("societies");
+  state.societyPriority = "simultaneously";
+  state.modules.societies.preset = "full";
+  state.societies = {
+    sylph: { unlocked: true, rank: 3, points: 0 },
+    moogle: { unlocked: true, rank: 1, points: 0 },
+    pixie: { unlocked: true, rank: 3, points: 0 },
+    vath: { unlocked: true, rank: 3, points: 0 },
+    kojin: { unlocked: true, rank: 7, points: 1650 },
+  };
+  assert.deepEqual(
+    plan(state, now)
+      .filter(({ title }) => !title.startsWith("Rank up"))
+      .map(({ goal }) => goal),
+    [
+      ...Array(3).fill("moogle"),
+      ...Array(3).fill("pixie"),
+      ...Array(3).fill("vath"),
+      ...Array(3).fill("sylph"),
+    ],
+  );
+
+  state.societies = { sylph: state.societies.sylph };
+  assert.equal(plan(state, now).length, 9);
+});
+
 test("Full accounts for rank-up batches when minimizing stops", () => {
   const state = enabled("societies");
   state.modules.societies.preset = "full";
