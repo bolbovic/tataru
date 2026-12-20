@@ -106,6 +106,9 @@ export const GOALS: Goal[] = [
     period: "day",
     link: "https://ffxiv.pf-n.co/mini-cactpot",
   }),
+  saucer("jumbo", "Buy Jumbo Cactpot tickets", 2, "optimized", {
+    link: "https://na.finalfantasyxiv.com/lodestone/playguide/contentsguide/goldsaucer/cactpot/",
+  }),
   saucer("fashion", "Fashion Report · score 80", 6, "minimum", {
     link: "https://fashionreportxiv.com/",
   }),

@@ -199,7 +199,9 @@ function goalTasks(state: PlannerState, module: ModuleId, now: number) {
           ? `GATE ticket ${slot} of ${goal.count}`
           : goal.period === "day"
             ? "Daily"
-            : "Weekly challenge";
+            : goal.id === "jumbo"
+              ? "Weekly reminder · check your data center’s draw time"
+              : "Weekly challenge";
       const task = candidate(
         state,
         module,

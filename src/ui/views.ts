@@ -45,7 +45,7 @@ const focusNotes: Record<ModuleId, Record<Preset, string>> = {
   },
   saucer: {
     minimum: "Mini Cactpot, Fashion Report and quick mini-games.",
-    optimized: "Adds short race goals, Triple Triad and GATEs.",
+    optimized: "Adds Jumbo Cactpot, short race goals, Triple Triad and GATEs.",
     full: "Includes long race goals, Verminion and the remaining challenges.",
   },
   deliveries: {
