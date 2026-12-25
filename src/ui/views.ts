@@ -1,6 +1,8 @@
 import {
+  DEFAULT_CACTPOT_REGION,
   EXPANSIONS,
   GOALS,
+  JUMBO_CACTPOT_DRAWS,
   MODULES,
   SOCIETIES,
   deliveryThreshold,
@@ -253,6 +255,18 @@ export function moduleSettings(state: PlannerState, id: ModuleId): string {
     };
   return `<div class="heading"><a href="#modules">Modules</a><h1>${esc(moduleName(id))}</h1></div>
     <section class="panel"><h2>Focus</h2><div class="preset">${presetOrder.map((p) => `<button data-preset="${p}" aria-pressed="${settings.preset === p}">${labels[p]}</button>`).join("")}</div><p class="meta focusnote">${focusNotes[id][settings.preset]}</p></section>
+    ${
+      id === "saucer"
+        ? `<section class="panel"><label class="field">Jumbo Cactpot data center region<select data-cactpot-region>${Object.entries(
+            JUMBO_CACTPOT_DRAWS,
+          )
+            .map(
+              ([value, { label }]) =>
+                `<option value="${value}"${selected((state.cactpotRegion ?? DEFAULT_CACTPOT_REGION) === value)}>${label}</option>`,
+            )
+            .join("")}</select></label></section>`
+        : ""
+    }
     ${
       id === "societies"
         ? `<section class="panel"><label class="field">Society priority<select data-society-priority>${Object.entries(

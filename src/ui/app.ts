@@ -3,6 +3,7 @@ import {
   defaultState,
   deliveryThreshold,
   EXPANSIONS,
+  JUMBO_CACTPOT_DRAWS,
   MODULES,
   plan,
   rankThreshold,
@@ -11,6 +12,7 @@ import {
 } from "../planner/index.ts";
 import { TIMER_TEMPLATES } from "../planner/timers.ts";
 import type {
+  CactpotRegion,
   ModuleId,
   PlannerState,
   Preset,
@@ -338,6 +340,9 @@ root.addEventListener("change", async (e) => {
     else if (d.timerHours) timer.hours = Number(value);
     else if (d.timerPause) timer.paused = enabled;
     else return;
+  } else if (id === "saucer" && "cactpotRegion" in d) {
+    if (!Object.hasOwn(JUMBO_CACTPOT_DRAWS, value)) return;
+    next.cactpotRegion = value as CactpotRegion;
   } else if ("societyPriority" in d) {
     if (
       value !== "fewer-stops" &&

@@ -12,6 +12,7 @@ export interface ActivityTimer {
   paused?: boolean;
 }
 export type Preset = "minimum" | "optimized" | "full";
+export type CactpotRegion = "japan" | "northAmerica" | "europe" | "oceania";
 export type SocietyPriority = "fewer-stops" | "one-by-one" | "simultaneously";
 export type SocietyOrder = "oldest" | "closest";
 export interface ModuleSettings {
@@ -55,6 +56,7 @@ export interface PlannerState {
   journalDeadline: number;
   completions: Record<string, number>;
   activityTimers?: Record<string, ActivityTimer>;
+  cactpotRegion?: CactpotRegion;
   recentCompletions?: CompletionEntry[];
   societyPriority?: SocietyPriority;
   societyOrder?: SocietyOrder;

@@ -1,4 +1,15 @@
-import type { Goal, ModuleId, Preset } from "./types.ts";
+import type { CactpotRegion, Goal, ModuleId, Preset } from "./types.ts";
+
+export const JUMBO_CACTPOT_DRAWS = {
+  japan: { label: "Japan", utcDay: 3, utcHour: 12 },
+  northAmerica: { label: "North America", utcDay: 4, utcHour: 2 },
+  europe: { label: "Europe", utcDay: 3, utcHour: 19 },
+  oceania: { label: "Oceania", utcDay: 3, utcHour: 9 },
+} satisfies Record<
+  CactpotRegion,
+  { label: string; utcDay: number; utcHour: number }
+>;
+export const DEFAULT_CACTPOT_REGION = "japan";
 
 export const EXPANSIONS = [
   "A Realm Reborn",
@@ -112,9 +123,15 @@ export const GOALS: Goal[] = [
     period: "day",
     link: "https://ffxiv.pf-n.co/mini-cactpot",
   }),
-  saucer("jumbo", "Buy Jumbo Cactpot tickets", 2, "optimized", {
-    link: "https://na.finalfantasyxiv.com/lodestone/playguide/contentsguide/goldsaucer/cactpot/",
-  }),
+  saucer(
+    "jumbo",
+    "Claim Jumbo Cactpot winnings and buy tickets",
+    2,
+    "optimized",
+    {
+      link: "https://na.finalfantasyxiv.com/lodestone/playguide/contentsguide/goldsaucer/cactpot/",
+    },
+  ),
   saucer("fashion", "Fashion Report · score 80", 6, "minimum", {
     link: "https://fashionreportxiv.com/",
   }),

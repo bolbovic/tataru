@@ -115,6 +115,45 @@ test("Gold Saucer GATEs are tracked as five individual tickets", () => {
   );
 });
 
+test("Jumbo Cactpot stays checked across Tuesday and returns at the Saturday draw", () => {
+  let state = enabled("saucer");
+  state.unlocks.jumbo = true;
+  const draw = Date.parse("2026-07-25T12:00:00Z");
+  const beforeTuesday = now - 1;
+  const jumbo = (at: number) =>
+    plan(state, at).filter((task) => task.goal === "jumbo");
+
+  const [task] = jumbo(beforeTuesday);
+  assert.ok(task);
+  assert.equal(task.deadline, draw);
+  assert.equal(jumbo(beforeTuesday).length, 1);
+
+  state = complete(state, task, beforeTuesday);
+  assert.deepEqual(jumbo(now), []);
+  assert.deepEqual(jumbo(draw - 1), []);
+  assert.equal(complete(state, task, draw), state);
+
+  const [next] = jumbo(draw);
+  assert.ok(next);
+  assert.notEqual(next.id, task.id);
+  assert.equal(next.deadline, draw + 7 * day);
+});
+
+test("Jumbo Cactpot uses the selected data center region's draw", () => {
+  const state = enabled("saucer");
+  state.unlocks.jumbo = true;
+  state.cactpotRegion = "northAmerica";
+  const draw = Date.parse("2026-07-26T02:00:00Z");
+  assert.equal(
+    plan(state, draw - 1).find((task) => task.goal === "jumbo")?.deadline,
+    draw,
+  );
+  assert.equal(
+    plan(state, draw).find((task) => task.goal === "jumbo")?.deadline,
+    draw + 7 * day,
+  );
+});
+
 test("society quests can be completed out of order without losing earlier slots", () => {
   let state = enabled("societies");
   state.societies.pixie = { unlocked: true, rank: 3, points: 0 };

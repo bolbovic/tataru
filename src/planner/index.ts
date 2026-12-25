@@ -1,8 +1,14 @@
-import { GOALS, MODULES } from "./catalog.ts";
+import {
+  DEFAULT_CACTPOT_REGION,
+  GOALS,
+  JUMBO_CACTPOT_DRAWS,
+  MODULES,
+} from "./catalog.ts";
 import { jobHint } from "./profile.ts";
 import { SOCIETIES } from "./societies.ts";
 import { TIMER_HOUR, timerStarts } from "./timers.ts";
 import type {
+  CactpotRegion,
   CompletionEntry,
   Goal,
   ModuleId,
@@ -30,6 +36,14 @@ function periodEnd(now: number, anchor: number, length: number) {
 export const dailyReset = (now: number) =>
   periodEnd(now, 15 * 60 * MINUTE, DAY);
 export const weeklyReset = (now: number) => periodEnd(now, WEEK_ANCHOR, WEEK);
+function jumboCactpotReset(
+  now: number,
+  region: CactpotRegion = DEFAULT_CACTPOT_REGION,
+) {
+  // January 3, 1970 was a Saturday. The North American draw falls on Sunday in UTC.
+  const { utcDay, utcHour } = JUMBO_CACTPOT_DRAWS[region];
+  return periodEnd(now, Date.UTC(1970, 0, utcDay, utcHour), WEEK);
+}
 export const rankThreshold = (rank: number) =>
   [0, 150, 360, 510, 720, 990, 1320, 1730][rank] ?? 0;
 export const deliveryThreshold = (rank: number) =>
@@ -194,7 +208,12 @@ function goalTasks(state: PlannerState, module: ModuleId, now: number) {
       tasks.push(...journalTasks(state, goal, now));
       continue;
     }
-    const deadline = goal.period === "day" ? dailyReset(now) : weeklyReset(now);
+    const deadline =
+      goal.id === "jumbo"
+        ? jumboCactpotReset(now, state.cactpotRegion)
+        : goal.period === "day"
+          ? dailyReset(now)
+          : weeklyReset(now);
     // Judging opens Friday at 08:00 UTC, three days after weekly reset.
     if (goal.id === "fashion" && now < deadline - 4 * DAY) continue;
     for (let slot = 1; slot <= goal.count; slot++) {
@@ -204,7 +223,7 @@ function goalTasks(state: PlannerState, module: ModuleId, now: number) {
           : goal.period === "day"
             ? "Daily"
             : goal.id === "jumbo"
-              ? "Weekly reminder · check your data center’s draw time"
+              ? "Claim any winnings from the last draw and buy tickets for the next one"
               : "Weekly challenge";
       const task = candidate(
         state,
