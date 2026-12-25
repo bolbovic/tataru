@@ -1,4 +1,16 @@
-export type ModuleId = "societies" | "saucer" | "duties" | "deliveries";
+export type ModuleId =
+  | "societies"
+  | "saucer"
+  | "duties"
+  | "deliveries"
+  | "timers";
+export type TimerKind = "squadron" | "retainer" | "map" | "custom";
+export interface ActivityTimer {
+  kind: TimerKind;
+  name: string;
+  hours: number;
+  paused?: boolean;
+}
 export type Preset = "minimum" | "optimized" | "full";
 export type SocietyPriority = "fewer-stops" | "one-by-one" | "simultaneously";
 export type SocietyOrder = "oldest" | "closest";
@@ -34,12 +46,15 @@ export interface CompletionEntry {
 
 export interface PlannerState {
   expansion: number;
-  modules: Record<ModuleId, ModuleSettings>;
+  modules: Record<Exclude<ModuleId, "timers">, ModuleSettings> & {
+    timers?: ModuleSettings;
+  };
   societies: Record<string, Reputation>;
   unlocks: Record<string, boolean>;
   deliveries: Record<string, { rank: number; points: number }>;
   journalDeadline: number;
   completions: Record<string, number>;
+  activityTimers?: Record<string, ActivityTimer>;
   recentCompletions?: CompletionEntry[];
   societyPriority?: SocietyPriority;
   societyOrder?: SocietyOrder;

@@ -1,6 +1,7 @@
 import { GOALS, MODULES } from "./catalog.ts";
 import { jobHint } from "./profile.ts";
 import { SOCIETIES } from "./societies.ts";
+import { TIMER_HOUR, timerStarts } from "./timers.ts";
 import type {
   CompletionEntry,
   Goal,
@@ -73,9 +74,11 @@ function candidate(
   deadline: number,
   now: number,
 ): Candidate {
-  const override = state.modules[module].minutes[goal];
+  const override = state.modules[module]?.minutes[goal];
   const minutes =
-    Number.isFinite(override) && override > 0 ? override : duration;
+    override !== undefined && Number.isFinite(override) && override > 0
+      ? override
+      : duration;
   const slack = deadline - now - minutes * MINUTE;
   return {
     module,
@@ -92,6 +95,7 @@ function candidate(
 
 function eligible(state: PlannerState, goal: Goal) {
   const settings = state.modules[goal.module];
+  if (!settings) return false;
   const selected =
     settings.overrides[goal.id] ??
     PRESETS.indexOf(settings.preset) >= PRESETS.indexOf(goal.preset);
@@ -781,6 +785,42 @@ function societyTasks(state: PlannerState, now: number) {
   return tasks;
 }
 
+function timerTasks(state: PlannerState, now: number): Candidate[] {
+  const starts = timerStarts(state);
+  const tasks: Candidate[] = [];
+  for (const [id, timer] of Object.entries(state.activityTimers ?? {})) {
+    if (timer.paused) continue;
+    const start = starts.get(id);
+    const readyAt =
+      start === undefined ? now : start + timer.hours * TIMER_HOUR;
+    if (readyAt > now) continue;
+    const detail = {
+      squadron:
+        start === undefined
+          ? "Dispatch your squadron"
+          : "Review the report and dispatch again",
+      retainer:
+        start === undefined
+          ? "Send your retainer on a venture"
+          : "Collect the results and send out again",
+      map: "Gather a timeworn map",
+      custom: "Log the activity to start its timer",
+    }[timer.kind];
+    tasks.push({
+      id: `timers/${start ?? 0}/${id}/1`,
+      goal: id,
+      module: "timers",
+      title: timer.name,
+      detail,
+      deadline: readyAt,
+      minutes: 0,
+      status: "normal",
+      priority: readyAt - now,
+    });
+  }
+  return tasks;
+}
+
 const generators: Record<
   ModuleId,
   (state: PlannerState, now: number) => Candidate[]
@@ -789,6 +829,7 @@ const generators: Record<
   saucer: (state, now) => goalTasks(state, "saucer", now),
   deliveries: deliveryTasks,
   societies: societyTasks,
+  timers: timerTasks,
 };
 
 export function plan(
@@ -796,7 +837,7 @@ export function plan(
   now: number,
   jobs?: Record<string, number>,
 ): Task[] {
-  const tasks = MODULES.filter(({ id }) => state.modules[id].enabled).flatMap(
+  const tasks = MODULES.filter(({ id }) => state.modules[id]?.enabled).flatMap(
     ({ id }) => generators[id](state, now),
   );
   for (const task of tasks) {

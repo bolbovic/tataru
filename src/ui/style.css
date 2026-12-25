@@ -342,6 +342,9 @@ button.checktask:not(:disabled):hover .check {
 .deliveries {
   --accent: #cbb3dc;
 }
+.timers {
+  --accent: #9fd3cf;
+}
 .panel summary {
   cursor: pointer;
   font-weight: 600;

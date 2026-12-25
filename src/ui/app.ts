@@ -9,7 +9,13 @@ import {
   SOCIETIES,
   undoCompletion,
 } from "../planner/index.ts";
-import type { ModuleId, PlannerState, Preset } from "../planner/types.ts";
+import { TIMER_TEMPLATES } from "../planner/timers.ts";
+import type {
+  ModuleId,
+  PlannerState,
+  Preset,
+  TimerKind,
+} from "../planner/types.ts";
 import * as api from "../backend/client.ts";
 import type { Character } from "../backend/client.ts";
 import {
@@ -55,7 +61,7 @@ function tell(message: string) {
 
 function routeModule(): ModuleId | undefined {
   return MODULES.find(
-    (m) => route === "module/" + m.id && record?.state.modules[m.id].enabled,
+    (m) => route === "module/" + m.id && record?.state.modules[m.id]?.enabled,
   )?.id;
 }
 
@@ -266,7 +272,31 @@ root.addEventListener("click", async (e) => {
     return;
   }
   const id = routeModule();
-  if (id && d.preset) {
+  if (
+    id === "timers" &&
+    d.addTimer &&
+    Object.hasOwn(TIMER_TEMPLATES, d.addTimer)
+  ) {
+    const kind = d.addTimer as TimerKind;
+    const next = structuredClone(record.state);
+    const timers = (next.activityTimers ??= {});
+    const count = Object.values(timers).filter(
+      (timer) => timer.kind === kind,
+    ).length;
+    if (count && (kind === "map" || kind === "squadron")) return;
+    const key = Array.from(
+      crypto.getRandomValues(new Uint32Array(4)),
+      (value) => value.toString(16).padStart(8, "0"),
+    ).join("");
+    timers[key] = {
+      kind,
+      hours: 18,
+      name: TIMER_TEMPLATES[kind] + (count ? ` ${count + 1}` : ""),
+    };
+    await persist(next);
+    return;
+  }
+  if (id && id !== "timers" && d.preset) {
     const next = structuredClone(record.state);
     next.modules[id].preset = d.preset as Preset;
     await persist(next);
@@ -291,9 +321,24 @@ root.addEventListener("change", async (e) => {
     Number(value) < EXPANSIONS.length
   )
     next.expansion = Number(value);
-  else if (d.module) next.modules[d.module as ModuleId].enabled = enabled;
-  else if (!id) return;
-  else if ("societyPriority" in d) {
+  else if (d.module) {
+    const module = d.module as ModuleId;
+    (next.modules[module] ??= {
+      enabled: false,
+      preset: "optimized",
+      overrides: {},
+      minutes: {},
+    }).enabled = enabled;
+  } else if (!id) return;
+  else if (id === "timers") {
+    const timer =
+      next.activityTimers?.[d.timerName ?? d.timerHours ?? d.timerPause ?? ""];
+    if (!timer) return;
+    if (d.timerName && value.trim()) timer.name = value.trim();
+    else if (d.timerHours) timer.hours = Number(value);
+    else if (d.timerPause) timer.paused = enabled;
+    else return;
+  } else if ("societyPriority" in d) {
     if (
       value !== "fewer-stops" &&
       value !== "one-by-one" &&

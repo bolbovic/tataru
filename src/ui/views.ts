@@ -14,6 +14,7 @@ import type {
   SocietyPriority,
   Task,
 } from "../planner/types.ts";
+import { TIMER_HOUR, TIMER_TEMPLATES, timerStarts } from "../planner/timers.ts";
 import type { Profile } from "../backend/client.ts";
 
 export function esc(value: unknown): string {
@@ -31,13 +32,17 @@ export const symbols: Record<ModuleId, string> = {
   saucer: "✦",
   duties: "⚔",
   deliveries: "◇",
+  timers: "◷",
 };
 const labels: Record<Preset, string> = {
   minimum: "Minimum",
   optimized: "Optimized",
   full: "Full",
 };
-const focusNotes: Record<ModuleId, Record<Preset, string>> = {
+const focusNotes: Record<
+  Exclude<ModuleId, "timers">,
+  Record<Preset, string>
+> = {
   duties: {
     minimum: "Short roulettes and your next journal seal.",
     optimized: "A wider roulette rotation alongside Wondrous Tails.",
@@ -76,7 +81,7 @@ export function layout(
   function nav(href: string, icon: string, label: string, theme = "") {
     return `<a class="navlink ${theme}" href="#${href}" ${page === href ? 'aria-current="page"' : ""}><span class="icon" aria-hidden="true">${icon}</span>${esc(label)}</a>`;
   }
-  const enabled = MODULES.filter((m) => state.modules[m.id].enabled);
+  const enabled = MODULES.filter((m) => state.modules[m.id]?.enabled);
   return `<div class="shell"><aside class="rail">${brand}<button id="navtoggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>
     <nav id="navigation" aria-label="Main navigation">${nav("dashboard", "◈", "Dashboard")}${nav("modules", "⊞", "Modules")}
     ${enabled.length ? '<span class="navgroup">Active modules</span>' : ""}
@@ -116,12 +121,12 @@ export function dashboard(
   ) => `<div class="task ${t.module} ${t.status}${t.blocked ? " blocked" : ""}"><button type="button" class="checktask" ${t.blocked ? "disabled" : `data-complete="${esc(t.id)}" aria-label="Mark ${esc(t.title)} complete"`}>
     <span class="check" aria-hidden="true"></span><span class="taskbody"><span class="tag">${esc(moduleName(t.module))}</span><strong>${esc(t.title)}</strong>
     ${t.detail ? `<small class="meta">${esc(t.detail)}</small>` : ""}${t.blocked ? `<small class="meta">${esc(t.blocked)}</small>` : ""}</span>
-    <span class="time" title="${esc(new Date(t.deadline).toLocaleString())}">${t.status === "urgent" ? "Urgent · " : ""}${remaining(t.deadline - now)} left<small>~${t.minutes} min</small></span></button>
+    ${t.module === "timers" ? '<span class="time">Ready</span>' : `<span class="time" title="${esc(new Date(t.deadline).toLocaleString())}">${t.status === "urgent" ? "Urgent · " : ""}${remaining(t.deadline - now)} left<small>~${t.minutes} min</small></span>`}</button>
     ${t.link ? `<a class="helper" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Helper</a>` : ""}</div>`;
   function taskChain(task: Task): string {
     return row(task) + (dependents.get(task.id) ?? []).map(taskChain).join("");
   }
-  const enabled = MODULES.filter((m) => state.modules[m.id].enabled);
+  const enabled = MODULES.filter((m) => state.modules[m.id]?.enabled);
   const recent = (state.recentCompletions ?? []).slice().reverse();
   const history = recent.length
     ? `<details class="panel" id="recent-completions"><summary>Recently completed (${recent.length})</summary><ul class="completion-list">${recent.map(({ id, title, detail }) => `<li><div><strong>${esc(title)}</strong>${detail ? `<div class="meta">${esc(detail)}</div>` : ""}</div><button type="button" data-undo-completion="${esc(id)}" aria-label="Undo ${esc(title)}">Undo</button></li>`).join("")}</ul></details>`
@@ -154,14 +159,14 @@ export function moduleList(state: PlannerState): string {
       (
         m,
       ) => `<section class="panel spread ${m.id}"><div class="badge" aria-hidden="true">${symbols[m.id]}</div><div class="grow"><h3>${esc(m.name)}</h3><p class="meta">${esc(m.description)}</p>
-      ${state.modules[m.id].enabled ? `<a href="#module/${m.id}">Configure</a>` : ""}</div>
-      <label class="switch"><input type="checkbox" data-module="${m.id}" aria-label="Enable ${esc(m.name)}"${checked(state.modules[m.id].enabled)}></label></section>`,
+      ${state.modules[m.id]?.enabled ? `<a href="#module/${m.id}">Configure</a>` : ""}</div>
+      <label class="switch"><input type="checkbox" data-module="${m.id}" aria-label="Enable ${esc(m.name)}"${checked(state.modules[m.id]?.enabled)}></label></section>`,
     ).join("")}`;
 }
 
 function advanced(
   state: PlannerState,
-  id: ModuleId,
+  id: Exclude<ModuleId, "timers">,
   goal: string,
   preset: Preset,
   minutes: number,
@@ -183,7 +188,45 @@ function numberField(
   return `<label class="field">${label}<input class="tight" type="number" required min="${min}" max="${max}" step="1" data-${key}="${id}" value="${value}"></label>`;
 }
 
+function timerSettings(state: PlannerState): string {
+  const timers = Object.entries(state.activityTimers ?? {});
+  const starts = timerStarts(state);
+  const now = Date.now();
+  const rows = timers
+    .map(([id, timer]) => {
+      const start = starts.get(id);
+      const readyAt =
+        start === undefined ? now : start + timer.hours * TIMER_HOUR;
+      const status = timer.paused
+        ? "Paused"
+        : readyAt <= now
+          ? "Ready"
+          : `Ready ${new Date(readyAt).toLocaleString()}`;
+      return `<div class="goal"><div class="fields">
+      <label class="field grow">Name<input type="text" required maxlength="60" data-timer-name="${esc(id)}" value="${esc(timer.name)}"></label>
+      <label class="field">Interval (hours)<input class="tight" type="number" required min="0.01" max="168" step="any" data-timer-hours="${esc(id)}" value="${esc(timer.hours)}"></label>
+      <label class="inline"><input type="checkbox" data-timer-pause="${esc(id)}"${checked(timer.paused)}>Pause</label>
+      </div><p class="meta">${esc(status)}</p></div>`;
+    })
+    .join("");
+  const buttons = Object.entries(TIMER_TEMPLATES)
+    .filter(
+      ([kind]) =>
+        (kind !== "squadron" && kind !== "map") ||
+        !timers.some(([, timer]) => timer.kind === kind),
+    )
+    .map(
+      ([kind, name]) =>
+        `<button type="button" data-add-timer="${kind}">Add ${name.toLowerCase()}</button>`,
+    )
+    .join("");
+  return `<div class="heading"><a href="#modules">Modules</a><h1>Timers</h1></div>
+    <section class="panel"><p class="meta">Check off the task after sending a squadron or retainer, or after gathering a map. It returns when the interval elapses.</p>
+      <div class="fields">${buttons}</div>${rows}</section>`;
+}
+
 export function moduleSettings(state: PlannerState, id: ModuleId): string {
+  if (id === "timers") return timerSettings(state);
   const settings = state.modules[id];
   const goals = GOALS.filter(
     (g) => g.module === id && g.expansion <= state.expansion,

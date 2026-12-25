@@ -29,6 +29,12 @@ export const MODULES: { id: ModuleId; name: string; description: string }[] = [
     name: "Custom Deliveries",
     description: "Weekly deliveries and client satisfaction.",
   },
+  {
+    id: "timers",
+    name: "Timers",
+    description:
+      "Squadron missions, retainer ventures and treasure map cooldowns.",
+  },
 ];
 
 function goal(

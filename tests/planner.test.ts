@@ -16,9 +16,54 @@ const day = 86400000;
 function enabled(module: ModuleId): PlannerState {
   const state = defaultState();
   state.expansion = 5;
-  state.modules[module].enabled = true;
+  state.modules[module]!.enabled = true;
   return state;
 }
+
+test("activity timers run independently from the last check-off and across resets", () => {
+  let state = enabled("timers");
+  state.activityTimers = {
+    squadron: { kind: "squadron", name: "Squadron", hours: 18 },
+    alice: { kind: "retainer", name: "Alice", hours: 1 },
+    bob: { kind: "retainer", name: "Bob", hours: 18 },
+    map: { kind: "map", name: "Timeworn map", hours: 18 },
+  };
+  const start = now - 30 * 60_000;
+  const initial = plan(state, start);
+  for (const task of initial) state = complete(state, task, start);
+  assert.deepEqual(plan(state, start + 3_600_000 - 1), []);
+  assert.deepEqual(
+    plan(state, start + 3_600_000).map(({ goal }) => goal),
+    ["alice"],
+  );
+  const ready = plan(state, start + 18 * 3_600_000);
+  assert.equal(ready.length, 4);
+  assert.ok(ready.every(({ status }) => status === "normal"));
+  const squadron = ready.find(({ goal }) => goal === "squadron")!;
+  const resent = start + 20 * 3_600_000;
+  state = complete(state, squadron, resent);
+  assert.ok(
+    !plan(state, resent + 18 * 3_600_000 - 1).some(
+      ({ goal }) => goal === "squadron",
+    ),
+  );
+  assert.ok(
+    plan(state, resent + 18 * 3_600_000).some(
+      ({ goal }) => goal === "squadron",
+    ),
+  );
+  assert.ok(
+    plan(undoCompletion(state, squadron.id, resent), resent).some(
+      ({ id }) => id === squadron.id,
+    ),
+  );
+});
+
+test("older saved characters can load without Timers settings", () => {
+  const state = defaultState();
+  delete state.modules.timers;
+  assert.deepEqual(plan(state, now), []);
+});
 
 test("UTC windows roll at the exact reset and previous task IDs cannot credit the new window", () => {
   const state = enabled("duties");
