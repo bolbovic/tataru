@@ -305,9 +305,14 @@ function gainAt(society: Society, rank: number) {
   return society.gains?.[rank - 1] ?? society.gain;
 }
 
-function remainingQuests(society: Society, rank: number, points: number) {
+function remainingQuests(
+  society: Society,
+  rank: number,
+  points: number,
+  target: number,
+) {
   let total = 0;
-  for (let tier = rank; tier < society.maxRank; tier++) {
+  for (let tier = rank; tier < target; tier++) {
     total += Math.ceil(
       Math.max(0, rankThreshold(tier) - (tier === rank ? points : 0)) /
         gainAt(society, tier),
@@ -451,12 +456,14 @@ function societyTasks(state: PlannerState, now: number) {
   const settings = state.modules.societies;
   const priority = state.societyPriority ?? "fewer-stops";
   const order = state.societyOrder ?? "oldest";
+  const mountsFirst = state.societyMountsFirst ?? true;
   const prefix = `societies/${deadline}/`;
   const saved = state.societyPlan;
   const reserved = new Set(
     saved?.reset === deadline &&
       saved.preset === settings.preset &&
       (saved.priority ?? "fewer-stops") === priority &&
+      (saved.mountsFirst ?? false) === mountsFirst &&
       (priority !== "one-by-one" || (saved.order ?? "oldest") === order)
       ? saved.ids
       : [],
@@ -484,25 +491,38 @@ function societyTasks(state: PlannerState, now: number) {
   const full = settings.preset === "full";
   let left = Math.max(0, (full ? 12 : 3 * maxSocieties) - used);
   const results: Candidate[] = [];
-  const eligibleSocieties: Society[] = [];
+  const unlockedSocieties = SOCIETIES.filter(
+    ({ id, expansion }) =>
+      state.societies[id]?.unlocked &&
+      expansion <= state.expansion &&
+      settings.overrides[id] !== false,
+  );
+  const mountRank = (society: Society) => society.mountRank ?? society.maxRank;
+  const unlockingMounts =
+    mountsFirst &&
+    unlockedSocieties.some(
+      (society) => state.societies[society.id].rank < mountRank(society),
+    );
+  const targetRank = (society: Society) =>
+    unlockingMounts ? mountRank(society) : society.maxRank;
+  const eligibleSocieties = unlockedSocieties.filter(
+    (society) => state.societies[society.id].rank < targetRank(society),
+  );
   const offers: Offer[] = [];
-  for (const society of SOCIETIES) {
+  for (const society of eligibleSocieties) {
     const rep = state.societies[society.id];
-    if (
-      !rep?.unlocked ||
-      society.expansion > state.expansion ||
-      rep.rank >= society.maxRank ||
-      settings.overrides[society.id] === false
-    )
-      continue;
-    eligibleSocieties.push(society);
     const threshold = rankThreshold(rep.rank);
     if (rep.points >= threshold) {
       const task = societyRankUpTask(state, society, rep.rank, deadline, now);
       if (!(task.id in state.completions)) results.push(task);
       continue;
     }
-    const remaining = remainingQuests(society, rep.rank, rep.points);
+    const remaining = remainingQuests(
+      society,
+      rep.rank,
+      rep.points,
+      targetRank(society),
+    );
     const idPrefix = prefix + society.id + "/";
     const add = (
       key: string,
@@ -576,7 +596,7 @@ function societyTasks(state: PlannerState, now: number) {
       const nextRank = rep.rank + 1;
       const idPrefix = prefix + society.id + "/";
       if (
-        nextRank >= society.maxRank ||
+        nextRank >= targetRank(society) ||
         idPrefix + "rank-" + rep.rank in state.completions
       )
         continue;
@@ -623,7 +643,12 @@ function societyTasks(state: PlannerState, now: number) {
         completed,
         available,
         skipSlots,
-        remaining: remainingQuests(society, rep.rank, rep.points),
+        remaining: remainingQuests(
+          society,
+          rep.rank,
+          rep.points,
+          targetRank(society),
+        ),
         weight: 1,
       });
     }
@@ -672,7 +697,10 @@ function societyTasks(state: PlannerState, now: number) {
     const distance = new Map(
       prioritized.map((society) => {
         const { rank, points } = state.societies[society.id];
-        return [society.id, remainingQuests(society, rank, points)];
+        return [
+          society.id,
+          remainingQuests(society, rank, points, targetRank(society)),
+        ];
       }),
     );
     prioritized.sort((a, b) => {
@@ -894,6 +922,7 @@ export function complete(
       preset: state.modules.societies.preset,
       priority: state.societyPriority,
       order: state.societyOrder,
+      mountsFirst: state.societyMountsFirst ?? true,
       ids: currentPlan
         .filter((item) => item.module === "societies")
         .map((item) => item.id),

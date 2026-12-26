@@ -55,3 +55,5 @@ To select a calculation by name, use `node --test --test-name-pattern="reset" te
 The [implementation plan](docs/implementation-plan.md) describes the intended behavior. The catalog, society data and period calculations live in `src/planner/`; the browser screens in `src/ui/`; the Supabase client in `src/backend/`. To add a module, add its ID, catalog entry, task generator and settings fields. Use a stable per-period task ID so configuration changes preserve completions.
 
 Society data includes rank-dependent daily quest givers, reputation yields and settlement locations. See the [allied society quest tables](https://ffxiv.consolegameswiki.com/wiki/Allied_Society_Quests) for the underlying game data. The scheduler favors longer remaining reputation chains and higher-yield quests. Duration estimates can be adjusted in each module.
+
+Society Quests defaults to **Unlock mounts first**. The planner targets the reputation rank required for each included, unlocked society's mounts, then resumes toward max rank. Societies with more than one mount use the highest rank required. The planner uses reputation to determine when mounts are available for purchase.

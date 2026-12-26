@@ -250,7 +250,7 @@ export function moduleSettings(state: PlannerState, id: ModuleId): string {
       simultaneously: {
         label: "Simultaneously",
         detail:
-          "Start with the societies that have the most estimated quests left to max rank. Full spreads the first three quests per society before adding extras.",
+          "Start with the societies that have the most estimated quests left to their current target. Full spreads the first three quests per society before adding extras.",
       },
     };
   return `<div class="heading"><a href="#modules">Modules</a><h1>${esc(moduleName(id))}</h1></div>
@@ -278,7 +278,9 @@ export function moduleSettings(state: PlannerState, id: ModuleId): string {
             )
             .join("")}</select></label>
     <p class="meta focusnote">${priorities[priority].detail}</p>
-    ${priority === "one-by-one" ? `<label class="field">Society order<select data-society-order><option value="oldest"${selected(order === "oldest")}>Oldest expansion first</option><option value="closest"${selected(order === "closest")}>Closest to max rank first</option></select></label>` : ""}
+    ${priority === "one-by-one" ? `<label class="field">Society order<select data-society-order><option value="oldest"${selected(order === "oldest")}>Oldest expansion first</option><option value="closest"${selected(order === "closest")}>Closest to target rank first</option></select></label>` : ""}
+    <label class="inline"><input type="checkbox" data-society-mounts-first${checked(state.societyMountsFirst ?? true)}>Unlock mounts first</label>
+    <p class="meta focusnote">Reach the mount unlock rank for each included, unlocked society before finishing their reputation.</p>
     </section>`
         : ""
     }

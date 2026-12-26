@@ -425,6 +425,79 @@ test("full schedules twelve eligible society quests without a two-society limit"
   assert.equal(new Set(tasks.map((task) => task.goal)).size, 4);
 });
 
+test("mounts first pauses Sworn Vath until the last mount unlocks and restores the phase on undo", () => {
+  let state = enabled("societies");
+  state.modules.societies.preset = "full";
+  state.expansion = 1;
+  state.societies = {
+    vath: { unlocked: true, rank: 7, points: 0 },
+    moogle: { unlocked: true, rank: 6, points: 1270 },
+    "vanu-vanu": { unlocked: false, rank: 1, points: 0 },
+    sylph: { unlocked: true, rank: 1, points: 0 },
+    pixie: { unlocked: true, rank: 3, points: 0 },
+  };
+  state.modules.societies.overrides.sylph = false;
+
+  const [daily, promotion] = plan(state, now);
+  assert.deepEqual(
+    plan(state, now).map(({ goal }) => goal),
+    ["moogle", "moogle"],
+  );
+  assert.deepEqual(promotion.dependsOn, [daily.id]);
+  state = complete(state, daily, now);
+  assert.deepEqual(
+    plan(state, now).map(({ id }) => id),
+    [promotion.id],
+  );
+
+  state = complete(state, promotion, now);
+  assert.equal(state.societies.moogle.rank, 7);
+  assert.deepEqual(
+    new Set(plan(state, now).map(({ goal }) => goal)),
+    new Set(["moogle", "vath"]),
+  );
+
+  state = undoCompletion(state, promotion.id, now);
+  assert.deepEqual(
+    plan(state, now).map(({ id }) => id),
+    [promotion.id],
+  );
+});
+
+test("mounts first targets the higher unlock when a society has multiple mounts", () => {
+  const state = enabled("societies");
+  state.modules.societies.preset = "full";
+  state.societies = {
+    vath: { unlocked: true, rank: 7, points: 0 },
+    ananta: { unlocked: true, rank: 7, points: 0 },
+  };
+  assert.deepEqual(
+    plan(state, now).map(({ goal }) => goal),
+    Array(3).fill("ananta"),
+  );
+
+  state.societyMountsFirst = false;
+  assert.equal(
+    plan(state, now).filter(({ goal }) => goal === "vath").length,
+    3,
+  );
+});
+
+test("closest first measures distance to the mount rank while unlocking mounts", () => {
+  const state = enabled("societies");
+  state.modules.societies.preset = "minimum";
+  state.societyPriority = "one-by-one";
+  state.societyOrder = "closest";
+  state.societies = {
+    pelupelu: { unlocked: true, rank: 4, points: 0 },
+    kojin: { unlocked: true, rank: 7, points: 900 },
+  };
+  assert.equal(plan(state, now)[0]?.goal, "pelupelu");
+
+  state.societyMountsFirst = false;
+  assert.equal(plan(state, now)[0]?.goal, "kojin");
+});
+
 test("one by one fills the oldest society before spending Full's remaining allowances", () => {
   const state = enabled("societies");
   state.societyPriority = "one-by-one";

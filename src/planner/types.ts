@@ -60,11 +60,13 @@ export interface PlannerState {
   recentCompletions?: CompletionEntry[];
   societyPriority?: SocietyPriority;
   societyOrder?: SocietyOrder;
+  societyMountsFirst?: boolean;
   societyPlan?: {
     reset: number;
     preset: Preset;
     priority?: SocietyPriority;
     order?: SocietyOrder;
+    mountsFirst?: boolean;
     ids: string[];
   };
   societyUndoStops?: { reset: number; societies: string[] };
@@ -102,6 +104,8 @@ export interface Society {
   location: string;
   gain: number;
   maxRank: number;
+  // Highest reputation rank required by this society's mounts. Defaults to maxRank.
+  mountRank?: number;
   minRank?: number;
   givers?: string[];
   gains?: number[];

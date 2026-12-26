@@ -354,6 +354,8 @@ root.addEventListener("change", async (e) => {
   } else if ("societyOrder" in d) {
     if (value !== "oldest" && value !== "closest") return;
     next.societyOrder = value;
+  } else if (id === "societies" && "societyMountsFirst" in d) {
+    next.societyMountsFirst = enabled;
   } else if (d.override) {
     if (value) next.modules[id].overrides[d.override] = value === "on";
     else delete next.modules[id].overrides[d.override];
